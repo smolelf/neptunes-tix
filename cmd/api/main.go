@@ -23,14 +23,30 @@ func main() {
 		log.Println("No .env file found, using system environment variables")
 	}
 
-	dsn := fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%s sslmode=disable TimeZone=Asia/Kuala_Lumpur",
-		os.Getenv("DB_HOST"), os.Getenv("DB_USER"), os.Getenv("DB_PASS"), os.Getenv("DB_NAME"), os.Getenv("DB_PORT"))
+	// dsn := fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%s sslmode=disable TimeZone=Asia/Kuala_Lumpur",
+	// 	os.Getenv("DB_HOST"), os.Getenv("DB_USER"), os.Getenv("DB_PASS"), os.Getenv("DB_NAME"), os.Getenv("DB_PORT"))
 
+	// db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	// if err != nil {
+	// 	log.Fatal("Failed to connect to PostgreSQL:", err)
+	// }
+
+	dsn := os.Getenv("DATABASE_URL")
+	if dsn == "" {
+		// Fallback for local development
+		dsn = fmt.Sprintf(
+			"host=%s user=%s password=%s dbname=%s port=%s sslmode=disable",
+			os.Getenv("DB_HOST"),
+			os.Getenv("DB_USER"),
+			os.Getenv("DB_PASS"),
+			os.Getenv("DB_NAME"),
+			os.Getenv("DB_PORT"),
+		)
+	}
 	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
 	if err != nil {
-		log.Fatal("Failed to connect to PostgreSQL:", err)
+		log.Fatal("Failed to connect to DB:", err)
 	}
-
 	// fmt.Println("🐘 Success! Connected to PostgreSQL.")
 
 	db.AutoMigrate(
@@ -87,8 +103,8 @@ func main() {
 
 	// r.Run(":8080")
 	port := os.Getenv("PORT")
-		if port == "" {
-			port = "8080"
-		}
-		r.Run(":" + port)
+	if port == "" {
+		port = "8080"
+	}
+	r.Run(":" + port)
 }
