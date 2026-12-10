@@ -19,7 +19,7 @@ export default function LoginPage() {
 
     try {
       const response = await apiClient.post('/login', { email, password });
-      const token = response.data.token;
+      const token = (response.data as any).token;
 
       // 🚀 THE BULLETPROOF BOUNCER: Decode the JWT payload directly
       try {

@@ -49,7 +49,7 @@ export default function EditEventPage() {
   useEffect(() => {
     const fetchEvent = async () => {
       try {
-        const response = await apiClient.get(`/admin/events/${eventId}`);
+        const response = await apiClient.get<any>(`/admin/events/${eventId}`);
         const data = response.data;
         const evt = data.event || data;
 
@@ -197,7 +197,7 @@ export default function EditEventPage() {
       
       // Update the preview to use the actual server URL now!
       // (Assuming your Go server is running on localhost:8080)
-      setPreviewUrl(`http://localhost:8080${response.data.banner_url}`);
+      setPreviewUrl(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080'}${(response.data as any).banner_url}`);
       setBannerFile(null); // Clear the pending file
       
     } catch (error) {

@@ -46,7 +46,7 @@ export default function CouponsPage() {
   // 1. Fetch Coupons on Load
   const fetchCoupons = async () => {
     try {
-      const response = await apiClient.get('/admin/coupons');
+      const response = await apiClient.get<any>('/admin/coupons');
       setCoupons(response.data || []);
     } catch (error) {
       console.error('Failed to fetch coupons:', error);

@@ -15,7 +15,7 @@ export default function EventsPage() {
     const fetchEvents = async () => {
       try {
         // We reuse the stats endpoint because it contains event-level sales data!
-        const response = await apiClient.get('/admin/stats');
+        const response = await apiClient.get<any>('/admin/stats');
         setEvents(response.data?.events || []);
       } catch (error) {
         console.error('Failed to fetch events:', error);

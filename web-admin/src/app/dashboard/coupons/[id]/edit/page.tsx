@@ -30,7 +30,7 @@ export default function EditCouponPage() {
   useEffect(() => {
     const fetchCoupon = async () => {
       try {
-        const response = await apiClient.get(`/admin/coupons/${couponId}`);
+        const response = await apiClient.get<any>(`/admin/coupons/${couponId}`);
         const data = response.data;
         
         setFormData({

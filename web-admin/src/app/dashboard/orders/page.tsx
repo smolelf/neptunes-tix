@@ -24,7 +24,7 @@ export default function OrdersPage() {
   useEffect(() => {
     const fetchOrders = async () => {
       try {
-        const response = await apiClient.get('/admin/orders');
+        const response = await apiClient.get<any>('/admin/orders');
         setOrders(response.data || []);
       } catch (error) {
         console.error('Failed to fetch orders:', error);

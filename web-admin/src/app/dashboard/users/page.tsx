@@ -35,7 +35,7 @@ export default function UsersPage() {
     const fetchUsers = async () => {
       setLoading(true);
       try {
-        const response = await apiClient.get(`/agent/search-customer?name=${searchTerm}`);
+        const response = await apiClient.get<any>(`/agent/search-customer?name=${searchTerm}`);
         setUsers(response.data || []);
       } catch (error) {
         console.error('Failed to fetch users:', error);
@@ -75,7 +75,7 @@ export default function UsersPage() {
     setOrdersLoading(true);
     
     try {
-      const response = await apiClient.get(`/admin/users/${user.ID}/orders`);
+      const response = await apiClient.get<any>(`/admin/users/${user.ID}/orders`);
       setUserOrders(response.data || []);
     } catch (error) {
       console.error('Failed to fetch user orders:', error);

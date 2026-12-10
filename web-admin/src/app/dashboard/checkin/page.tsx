@@ -26,8 +26,8 @@ export default function ManualCheckInPage() {
     setSelectedIds([]);
 
     try {
-      const response = await apiClient.get(`/admin/tickets/lookup?email=${email}`);
-      const foundTickets = response.data || [];
+      const response = await apiClient.get<any[]>(`/admin/...`); // keep your existing URL
+      const foundTickets = Array.isArray(response.data) ? response.data : [];
       setTickets(foundTickets);
       
       if (foundTickets.length === 0) {

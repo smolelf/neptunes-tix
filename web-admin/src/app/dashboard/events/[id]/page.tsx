@@ -24,7 +24,7 @@ export default function EventDashboard() {
   useEffect(() => {
     const fetchDashboard = async () => {
       try {
-        const response = await apiClient.get(`/admin/events/${eventId}`);
+        const response = await apiClient.get<any>(`/admin/events/${eventId}`);
         setData(response.data);
       } catch (error) {
         console.error('Failed to load event dashboard:', error);

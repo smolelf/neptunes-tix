@@ -25,7 +25,7 @@ export default function DashboardPage() {
 
     const fetchStats = async () => {
       try {
-        const response = await apiClient.get('/admin/stats');
+        const response = await apiClient.get<any>('/admin/stats');
         setStats(response.data);
       } catch (error) {
         console.error("Dashboard fetch failed:", error);
