@@ -411,7 +411,7 @@ func HandleUpdateUserRole(repo AdminRepo) gin.HandlerFunc {
 		}
 
 		// 1. Get requester role from JWT middleware (check if your middleware uses "role" or "userRole")
-		roleVal, exists := c.Get("user_role")
+		roleVal, exists := c.Get("userRole")
 		if !exists {
 			c.JSON(401, gin.H{"error": "Unauthorized"})
 			return

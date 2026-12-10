@@ -44,7 +44,7 @@ export default function UsersPage() {
 
       setCurrentUser({
         ID: payload.user_id || payload.userID || payload.id || payload.sub,
-        role: (payload.role || payload.Role || '').toLowerCase(),
+        role: (payload.user_role || payload.Role || '').toLowerCase(),
       });
     } catch (error) {
       console.error('Failed to decode token:', error);
@@ -70,20 +70,6 @@ export default function UsersPage() {
 
     return () => clearTimeout(delayDebounceFn);
   }, [searchTerm]);
-
-  
-
-  useEffect(() => {
-    const fetchCurrentUser = async () => {
-      try {
-        const res = await apiClient.get<any>('/my-profile');
-        setCurrentUser(res.data);
-      } catch (error) {
-        console.error('Failed to fetch current user:', error);
-      }
-    };
-    fetchCurrentUser();
-  }, []);
 
   // 🚀 The new role update handler
   const handleUpdateRole = async (userId: number, newRole: string) => {
