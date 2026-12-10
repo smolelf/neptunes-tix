@@ -73,8 +73,9 @@ func main() {
 	r.Use(cors.New(cors.Config{
 		// 1. Who is allowed to talk to your API?
 		AllowOrigins: []string{
-			"http://localhost:3000",         // Your local Next.js dev server
-			"https://admin.neptunestix.com", // Your future production web URL
+			"http://localhost:3000",             // Your local Next.js dev server
+			"https://admin.neptunestix.com",     // Your future production web URL
+			"https://neptunes-tix.onrender.com", // Deploy Test URL
 		},
 
 		// 2. What actions can they perform?
