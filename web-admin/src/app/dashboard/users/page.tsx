@@ -18,6 +18,7 @@ import {
 import {
   Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription,
 } from '@/components/ui/sheet';
+import Cookies from 'js-cookie';
 
 interface UserData {
   ID: number;
@@ -30,6 +31,25 @@ export default function UsersPage() {
   const [users, setUsers] = useState<UserData[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [currentUser, setCurrentUser] = useState<{ ID?: number; id?: number; role?: string } | null>(null);
+  
+  useEffect(() => {
+    try {
+      const token = Cookies.get('adminToken');
+      if (!token) return;
+
+      const base64Url = token.split('.')[1];
+      const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+      const payload = JSON.parse(atob(base64));
+
+      setCurrentUser({
+        ID: payload.user_id || payload.userID || payload.id || payload.sub,
+        role: (payload.role || payload.Role || '').toLowerCase(),
+      });
+    } catch (error) {
+      console.error('Failed to decode token:', error);
+    }
+  }, []);
 
   useEffect(() => {
     const fetchUsers = async () => {
@@ -51,7 +71,7 @@ export default function UsersPage() {
     return () => clearTimeout(delayDebounceFn);
   }, [searchTerm]);
 
-  const [currentUser, setCurrentUser] = useState<{ ID?: number; id?: number; role?: string } | null>(null);
+  
 
   useEffect(() => {
     const fetchCurrentUser = async () => {
