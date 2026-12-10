@@ -51,6 +51,20 @@ export default function UsersPage() {
     return () => clearTimeout(delayDebounceFn);
   }, [searchTerm]);
 
+  const [currentUser, setCurrentUser] = useState<{ ID?: number; id?: number; role?: string } | null>(null);
+
+  useEffect(() => {
+    const fetchCurrentUser = async () => {
+      try {
+        const res = await apiClient.get<any>('/my-profile');
+        setCurrentUser(res.data);
+      } catch (error) {
+        console.error('Failed to fetch current user:', error);
+      }
+    };
+    fetchCurrentUser();
+  }, []);
+
   // 🚀 The new role update handler
   const handleUpdateRole = async (userId: number, newRole: string) => {
     try {
@@ -147,41 +161,52 @@ export default function UsersPage() {
                   </td>
                   <td className="px-6 py-4 text-right">
                     
-                    {/* 🚀 THE NEW DROPDOWN MENU */}
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="text-gray-400 hover:text-blue-600">
-                          <MoreHorizontal className="w-5 h-5" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-48">
-                        <DropdownMenuLabel>Account Actions</DropdownMenuLabel>
-                        <DropdownMenuSeparator />
-                        {/* 🚀 Add this new item right after the Separator */}
-                        <DropdownMenuItem onClick={() => handleViewProfile(user)} className="cursor-pointer font-medium">
-                          <User className="w-4 h-4 mr-2 text-gray-700" /> View Profile & Orders
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        
-                        {/* Only show promotion options if they aren't already that role */}
-                        {user.role !== 'admin' && (
-                          <DropdownMenuItem onClick={() => handleUpdateRole(user.ID, 'admin')} className="cursor-pointer">
-                            <Shield className="w-4 h-4 mr-2 text-purple-600" /> Make Admin
-                          </DropdownMenuItem>
-                        )}
-                        {user.role !== 'agent' && (
-                          <DropdownMenuItem onClick={() => handleUpdateRole(user.ID, 'agent')} className="cursor-pointer">
-                            <ShieldCheck className="w-4 h-4 mr-2 text-blue-600" /> Make Agent
-                          </DropdownMenuItem>
-                        )}
-                        {user.role !== 'customer' && (
-                          <DropdownMenuItem onClick={() => handleUpdateRole(user.ID, 'customer')} className="cursor-pointer">
-                            <UserCheck className="w-4 h-4 mr-2 text-gray-600" /> Revoke to Customer
-                          </DropdownMenuItem>
-                        )}
-                        
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                    <DropdownMenuContent align="end" className="w-48">
+                      <DropdownMenuLabel>Account Actions</DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onClick={() => handleViewProfile(user)} className="cursor-pointer font-medium">
+                        <User className="w-4 h-4 mr-2 text-gray-700" /> View Profile & Orders
+                      </DropdownMenuItem>
+
+                      {(() => {
+                        const isAdmin = currentUser?.role === 'admin';
+                        const isAgent = currentUser?.role === 'agent';
+                        const currentUserId = currentUser?.ID || currentUser?.id;
+                        const isSelf = currentUserId === user.ID;
+
+                        // Admins can edit anyone (except themselves); Agents can only edit agents/customers
+                        const canEditRole = !isSelf && (isAdmin || (isAgent && user.role !== 'admin'));
+
+                        if (!canEditRole) return null;
+
+                        return (
+                          <>
+                            <DropdownMenuSeparator />
+
+                            {/* Only Admins can promote someone to Admin */}
+                            {isAdmin && user.role !== 'admin' && (
+                              <DropdownMenuItem onClick={() => handleUpdateRole(user.ID, 'admin')} className="cursor-pointer">
+                                <Shield className="w-4 h-4 mr-2 text-purple-600" /> Make Admin
+                              </DropdownMenuItem>
+                            )}
+
+                            {/* Admins and Agents can promote Customer -> Agent */}
+                            {user.role !== 'agent' && (
+                              <DropdownMenuItem onClick={() => handleUpdateRole(user.ID, 'agent')} className="cursor-pointer">
+                                <ShieldCheck className="w-4 h-4 mr-2 text-blue-600" /> Make Agent
+                              </DropdownMenuItem>
+                            )}
+
+                            {/* Admins can demote anyone; Agents can only demote Agent -> Customer */}
+                            {user.role !== 'customer' && (
+                              <DropdownMenuItem onClick={() => handleUpdateRole(user.ID, 'customer')} className="cursor-pointer">
+                                <UserCheck className="w-4 h-4 mr-2 text-gray-600" /> Revoke to Customer
+                              </DropdownMenuItem>
+                            )}
+                          </>
+                        );
+                      })()}
+                    </DropdownMenuContent>
 
                   </td>
                 </tr>
