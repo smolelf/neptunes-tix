@@ -29,6 +29,7 @@ type AdminRepo interface {
 	DeleteCoupon(id string) error
 	GetAllOrders() ([]domain.Order, error)
 	GetAdminOrderDetails(orderID string) (*domain.Order, error)
+	GetUserByID(userID string) (*domain.User, error)
 	UpdateUserRole(userID string, newRole string) error
 	GetUserOrdersAdmin(userID string) ([]domain.Order, error)
 	UpdateEventBanner(eventID uint, bannerURL string) error
@@ -407,6 +408,33 @@ func HandleUpdateUserRole(repo AdminRepo) gin.HandlerFunc {
 		if err := c.ShouldBindJSON(&input); err != nil {
 			c.JSON(400, gin.H{"error": "Invalid role. Must be admin, agent, or customer."})
 			return
+		}
+
+		// 1. Get requester role from JWT middleware (check if your middleware uses "role" or "userRole")
+		roleVal, exists := c.Get("role")
+		if !exists {
+			c.JSON(401, gin.H{"error": "Unauthorized"})
+			return
+		}
+		requesterRole, _ := roleVal.(string)
+
+		// 2. Fetch the target user to check their current role
+		targetUser, err := repo.GetUserByID(id)
+		if err != nil {
+			c.JSON(404, gin.H{"error": "User not found"})
+			return
+		}
+
+		// 3. Enforce Agent restrictions
+		if requesterRole == "agent" {
+			if targetUser.Role == "admin" {
+				c.JSON(403, gin.H{"error": "Agents cannot modify admin accounts"})
+				return
+			}
+			if input.Role != "agent" && input.Role != "customer" {
+				c.JSON(403, gin.H{"error": "Agents can only promote to agent or demote to customer"})
+				return
+			}
 		}
 
 		if err := repo.UpdateUserRole(id, input.Role); err != nil {
