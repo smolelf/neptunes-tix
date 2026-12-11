@@ -14,7 +14,7 @@ Scan the QR code below with the **Expo Go** app (iOS / Android) to test the atte
 
 | Expo Go Preview QR | Video Walkthrough |
 | :---: | :---: |
-| QR On Progress | Video On progress |
+| <img width="458" height="459" alt="eas" src="https://github.com/user-attachments/assets/770d6728-3766-4ba7-b3ff-053b5131e1ab" /> | Video On progress |
 
 * *Demo Existing Customer Account: `peter@test.com` / `petertest123`*
 * *Feel free to create your own Customer Account and the the Mock Purchase API*
