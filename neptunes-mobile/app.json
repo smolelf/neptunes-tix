@@ -15,7 +15,8 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier":"com.smolelf.neptunestix"
+      "bundleIdentifier":"com.smolelf.neptunestix",
+      "simulator": true
     },
     "android": {
       "adaptiveIcon": {
