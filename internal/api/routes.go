@@ -76,10 +76,30 @@ func SetupRoutes(r *gin.Engine, rawRepo any, bookingSvc *service.BookingService)
 	})
 
 	r.GET("/payments/complete", func(c *gin.Context) {
-		html := `<html><body style="font-family:sans-serif;text-align:center;padding:50px;">
-			<h1>Payment Received!</h1>
-			<p>You can close this window and return to the Neptune's Tix app.</p>
-		</body></html>`
+		isPaid := c.Query("billplz[paid]") == "true"
+		orderID := c.Query("order_id")
+
+		if isPaid {
+			html := fmt.Sprintf(`
+			<html>
+				<body style="font-family:sans-serif;text-align:center;padding:50px;">
+					<h1 style="color:#28a745;">Payment Received!</h1>
+					<p>Order #%s has been paid.</p>
+					<p>You can close this window and return to the Neptune's Tix app.</p>
+				</body>
+			</html>`, orderID)
+			c.Data(200, "text/html; charset=utf-8", []byte(html))
+			return
+		}
+
+		html := fmt.Sprintf(`
+		<html>
+			<body style="font-family:sans-serif;text-align:center;padding:50px;">
+				<h1 style="color:#dc3545;">Payment Failed or Cancelled</h1>
+				<p>Your payment for Order #%s was not completed.</p>
+				<p>Please close this window and try again from your order details.</p>
+			</body>
+		</html>`, orderID)
 		c.Data(200, "text/html; charset=utf-8", []byte(html))
 	})
 
