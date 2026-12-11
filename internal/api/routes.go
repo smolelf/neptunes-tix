@@ -52,58 +52,99 @@ func SetupRoutes(r *gin.Engine, rawRepo any, bookingSvc *service.BookingService)
 	})
 
 	// BILLING & CHECKOUT ROUTES
+	// r.POST("/payments/webhook", func(c *gin.Context) {
+	// 	orderID := c.PostForm("order_id")
+	// 	isPaid := c.PostForm("paid") == "true"
+	// 	if isPaid {
+	// 		// Added fallback strings so it compiles
+	// 		bookingSvc.FinalizePayment(orderID, "Webhook Callback", "SYSTEM")
+	// 	}
+	// 	c.Status(200)
+	// })
+
 	r.POST("/payments/webhook", func(c *gin.Context) {
-		orderID := c.PostForm("order_id")
+		orderID := c.Query("order_id")
+		billID := c.PostForm("id")
 		isPaid := c.PostForm("paid") == "true"
-		if isPaid {
-			// Added fallback strings so it compiles
-			bookingSvc.FinalizePayment(orderID, "Webhook Callback", "SYSTEM")
+
+		if isPaid && orderID != "" {
+			if err := bookingSvc.FinalizePayment(orderID, "Billplz", billID); err != nil {
+				fmt.Println("Webhook FinalizePayment error:", err)
+			}
 		}
 		c.Status(200)
 	})
 
-	r.GET("/mock-billplz/:id", func(c *gin.Context) {
-		orderID := c.Param("id")
+	r.GET("/payments/complete", func(c *gin.Context) {
+		isPaid := c.Query("billplz[paid]") == "true"
+		orderID := c.Query("order_id")
+
+		if isPaid {
+			html := fmt.Sprintf(`
+			<html>
+				<body style="font-family:sans-serif;text-align:center;padding:50px;">
+					<h1 style="color:#28a745;">Payment Received!</h1>
+					<p>Order #%s has been paid.</p>
+					<p>You can close this window and return to the Neptune's Tix app.</p>
+				</body>
+			</html>`, orderID)
+			c.Data(200, "text/html; charset=utf-8", []byte(html))
+			return
+		}
+
 		html := fmt.Sprintf(`
-        <html>
-            <body style="font-family: sans-serif; text-align: center; padding: 50px;">
-                <h1>Mock Billplz Gateway</h1>
-                <p>Order ID: <strong>%s</strong></p>
-                <div style="margin-top: 20px;">
-                    <form action="/mock-billplz/pay/%s" method="POST">
-                        <select name="payment_method" style="padding: 10px; font-size: 16px; margin-bottom: 20px; border-radius: 5px;">
-                            <option value="Maybank2u">FPX - Maybank2u</option>
-                            <option value="CIMB Clicks">FPX - CIMB Clicks</option>
-                            <option value="Touch 'n Go eWallet">Touch 'n Go eWallet</option>
-                            <option value="Credit/Debit Card">Credit/Debit Card</option>
-                        </select><br/>
-                        <button type="submit" style="background: #28a745; color: white; padding: 15px 30px; border: none; border-radius: 5px; font-size: 18px; cursor: pointer;">
-                            Simulate Successful Payment
-                        </button>
-                    </form>
-                    <br/>
-                    <a href="#" style="color: red;">Cancel Payment</a>
-                </div>
-            </body>
-        </html>
-    `, orderID, orderID)
+		<html>
+			<body style="font-family:sans-serif;text-align:center;padding:50px;">
+				<h1 style="color:#dc3545;">Payment Failed or Cancelled</h1>
+				<p>Your payment for Order #%s was not completed.</p>
+				<p>Please close this window and try again from your order details.</p>
+			</body>
+		</html>`, orderID)
 		c.Data(200, "text/html; charset=utf-8", []byte(html))
 	})
 
-	r.POST("/mock-billplz/pay/:id", func(c *gin.Context) {
-		orderID := c.Param("id")
-		method := c.PostForm("payment_method")
+	// r.GET("/mock-billplz/:id", func(c *gin.Context) {
+	// 	orderID := c.Param("id")
+	// 	html := fmt.Sprintf(`
+	//     <html>
+	//         <body style="font-family: sans-serif; text-align: center; padding: 50px;">
+	//             <h1>Mock Billplz Gateway</h1>
+	//             <p>Order ID: <strong>%s</strong></p>
+	//             <div style="margin-top: 20px;">
+	//                 <form action="/mock-billplz/pay/%s" method="POST">
+	//                     <select name="payment_method" style="padding: 10px; font-size: 16px; margin-bottom: 20px; border-radius: 5px;">
+	//                         <option value="Maybank2u">FPX - Maybank2u</option>
+	//                         <option value="CIMB Clicks">FPX - CIMB Clicks</option>
+	//                         <option value="Touch 'n Go eWallet">Touch 'n Go eWallet</option>
+	//                         <option value="Credit/Debit Card">Credit/Debit Card</option>
+	//                     </select><br/>
+	//                     <button type="submit" style="background: #28a745; color: white; padding: 15px 30px; border: none; border-radius: 5px; font-size: 18px; cursor: pointer;">
+	//                         Simulate Successful Payment
+	//                     </button>
+	//                 </form>
+	//                 <br/>
+	//                 <a href="#" style="color: red;">Cancel Payment</a>
+	//             </div>
+	//         </body>
+	//     </html>
+	// `, orderID, orderID)
+	// 	c.Data(200, "text/html; charset=utf-8", []byte(html))
+	// })
 
-		// Generate a random 8-digit mock invoice number
-		invoiceRef := fmt.Sprintf("BPZ-%d", time.Now().UnixMilli()%100000000)
+	// r.POST("/mock-billplz/pay/:id", func(c *gin.Context) {
+	// 	orderID := c.Param("id")
+	// 	method := c.PostForm("payment_method")
 
-		err := bookingSvc.FinalizePayment(orderID, method, invoiceRef)
-		if err != nil {
-			c.JSON(500, gin.H{"error": err.Error()})
-			return
-		}
-		c.Writer.Write([]byte(fmt.Sprintf("<h1>Payment Successful!</h1><p>Method: %s</p><p>Ref: %s</p><p>You can close this window and return to the app.</p>", method, invoiceRef)))
-	})
+	// 	// Generate a random 8-digit mock invoice number
+	// 	invoiceRef := fmt.Sprintf("BPZ-%d", time.Now().UnixMilli()%100000000)
+
+	// 	err := bookingSvc.FinalizePayment(orderID, method, invoiceRef)
+	// 	if err != nil {
+	// 		c.JSON(500, gin.H{"error": err.Error()})
+	// 		return
+	// 	}
+	// 	c.Writer.Write([]byte(fmt.Sprintf("<h1>Payment Successful!</h1><p>Method: %s</p><p>Ref: %s</p><p>You can close this window and return to the app.</p>", method, invoiceRef)))
+	// })
 
 	r.GET("/events/:id", func(c *gin.Context) {
 		idParam := c.Param("id")

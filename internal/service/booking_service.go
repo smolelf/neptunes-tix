@@ -241,7 +241,7 @@ func (s *BookingService) CreateFullEvent(req domain.CreateEventRequest) error {
 
 func (s *BookingService) CreateMultiItemOrder(userID uint, eventID uint, items []CheckoutItem, points int, couponCode string) (*domain.Order, error) {
 	var capturedOrder *domain.Order
-	var mockURL string
+	var userName, userEmail string
 
 	err := s.repo.Transaction(func(txRepo domain.TicketRepository) error {
 		// 1. Verify User Points
@@ -252,6 +252,8 @@ func (s *BookingService) CreateMultiItemOrder(userID uint, eventID uint, items [
 		if user.Points < points {
 			return fmt.Errorf("insufficient points for redemption")
 		}
+		userName = user.Name
+		userEmail = user.Email
 
 		var totalAmount float64
 		var reservedTickets []domain.Ticket
@@ -323,36 +325,60 @@ func (s *BookingService) CreateMultiItemOrder(userID uint, eventID uint, items [
 			return err
 		}
 
-		// 🚀 FIX 3: Increment usage INSIDE the transaction so it rolls back if payment URL generation fails
+		// 🚀 FIX 3: Increment usage INSIDE the transaction
 		if appliedCouponID != nil {
-			// Note: Assuming your repository interface expects just the ID now
 			if err := txRepo.IncrementCouponUsage(*appliedCouponID); err != nil {
 				return err
 			}
 		}
 
-		// 6. Generate Payment URL and attach to Order
-		baseURL := os.Getenv("TEMP_URL")
-		if baseURL == "" {
-			baseURL = os.Getenv("RENDER_EXTERNAL_URL") // Automatically provided by Render
-		}
-		if baseURL == "" {
-			baseURL = "http://localhost:8080" // Local fallback
-		}
-		baseURL = strings.TrimRight(baseURL, "/")
-
-		mockURL = fmt.Sprintf("%s/mock-billplz/%d", baseURL, capturedOrder.ID)
-
-		return txRepo.UpdateOrderFields(capturedOrder.ID, map[string]interface{}{
-			"payment_url": mockURL,
-		})
-	})
+		return nil
+	}) // <-- Closes s.repo.Transaction cleanly
 
 	if err != nil {
 		return nil, err
 	}
 
-	capturedOrder.PaymentURL = mockURL
+	// 6. Generate Payment URL (outside DB transaction)
+	baseURL := os.Getenv("TEMP_URL")
+	if baseURL == "" {
+		baseURL = os.Getenv("RENDER_EXTERNAL_URL")
+	}
+	if baseURL == "" {
+		baseURL = "http://localhost:8080"
+	}
+	baseURL = strings.TrimRight(baseURL, "/")
+
+	var paymentURL string
+	var gatewayRef string
+
+	// If RM 0 (100% covered by points/coupon), finalize immediately instead of calling Billplz
+	if capturedOrder.TotalAmount < 1.0 {
+		_ = s.FinalizePayment(fmt.Sprint(capturedOrder.ID), "Points/Coupon", "FREE-ORDER")
+		capturedOrder.Status = "paid"
+		return capturedOrder, nil
+	}
+
+	if os.Getenv("BILLPLZ_API_KEY") != "" {
+		billID, billURL, err := createBillplzBill(capturedOrder.ID, userName, userEmail, capturedOrder.TotalAmount, baseURL)
+		if err != nil {
+			return nil, fmt.Errorf("payment gateway error: %w", err)
+		}
+		paymentURL = billURL
+		gatewayRef = billID
+	} else {
+		// Fallback to mock gateway if no Billplz key is set
+		paymentURL = fmt.Sprintf("%s/mock-billplz/%d", baseURL, capturedOrder.ID)
+	}
+
+	if err := s.repo.UpdateOrderFields(capturedOrder.ID, map[string]interface{}{
+		"payment_url": paymentURL,
+		"gateway_ref": gatewayRef,
+	}); err != nil {
+		return nil, err
+	}
+
+	capturedOrder.PaymentURL = paymentURL
 	return capturedOrder, nil
 }
 
