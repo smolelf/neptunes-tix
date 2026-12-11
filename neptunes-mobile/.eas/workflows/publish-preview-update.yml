@@ -1,0 +1,14 @@
+name: Publish Expo Go Preview
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  publish_preview_update:
+    name: Publish Expo Go Update
+    type: update
+    env:
+      EXPO_PUBLIC_API_URL: https://neptunes-tix.onrender.com
+    params:
+      branch: ${{ github.ref_name || 'main' }}
