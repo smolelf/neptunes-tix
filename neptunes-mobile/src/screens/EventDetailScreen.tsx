@@ -145,25 +145,101 @@ export default function EventDetailScreen() {
         setCouponError('');
     };
 
+    // const handleCheckout = async () => {
+    //     if (totalTicketsSelected === 0) {
+    //         Alert.alert("Error", "Please select at least one ticket.");
+    //         return;
+    //     }
+    //     const items = Object.entries(quantities).filter(([_, qty]) => qty > 0).map(([category, quantity]) => ({ category, quantity }));
+
+    //     try {
+    //         setBookingLoading(true);
+    //         const token = await SecureStore.getItemAsync('userToken');
+    //         const response = await apiClient.post('/checkout', { event_id: event.event_id, redeem_points: Math.floor(redeemPoints), coupon_code: appliedCoupon ? appliedCoupon.code : '', items: items }, { headers: { Authorization: `Bearer ${token}` } });
+            
+    //         if (response.data.payment_url) {
+    //             setBookingLoading(false);
+    //             const result = await WebBrowser.openBrowserAsync(response.data.payment_url, { showInRecents: true });
+    //             closeCheckoutModal();
+    //             if (result.type === 'cancel' || result.type === 'dismiss') {
+    //                 if (user) refreshUser();
+    //             }
+    //         }
+    //     } catch (error: any) {
+    //         setBookingLoading(false);
+    //         Alert.alert("Checkout Failed", error.response?.data?.error || "System error.");
+    //     }
+    // };
+
+    const pollOrderStatus = async (orderId: number, token: string | null) => {
+        for (let attempt = 0; attempt < 5; attempt++) {
+            try {
+                const res = await apiClient.get(`/orders/${orderId}/status`, {
+                    headers: { Authorization: `Bearer ${token}` },
+                });
+                if (res.data.status === 'paid') {
+                    if (user) refreshUser();
+                    Alert.alert(
+                        "Payment Successful!",
+                        `Your tickets are ready. You earned ${res.data.points_earned} points.`
+                    );
+                    return;
+                }
+            } catch (err) {
+                console.error('Status check failed:', err);
+            }
+            await new Promise((resolve) => setTimeout(resolve, 2000));
+        }
+
+        if (user) refreshUser();
+        Alert.alert(
+            "Payment Pending",
+            "If you completed payment, your tickets will appear in My Tickets shortly."
+        );
+    };
+
     const handleCheckout = async () => {
         if (totalTicketsSelected === 0) {
             Alert.alert("Error", "Please select at least one ticket.");
             return;
         }
-        const items = Object.entries(quantities).filter(([_, qty]) => qty > 0).map(([category, quantity]) => ({ category, quantity }));
+        const items = Object.entries(quantities)
+            .filter(([_, qty]) => qty > 0)
+            .map(([category, quantity]) => ({ category, quantity }));
 
         try {
             setBookingLoading(true);
             const token = await SecureStore.getItemAsync('userToken');
-            const response = await apiClient.post('/checkout', { event_id: event.event_id, redeem_points: Math.floor(redeemPoints), coupon_code: appliedCoupon ? appliedCoupon.code : '', items: items }, { headers: { Authorization: `Bearer ${token}` } });
-            
-            if (response.data.payment_url) {
+            const response = await apiClient.post(
+                '/checkout',
+                {
+                    event_id: event.event_id,
+                    redeem_points: Math.floor(redeemPoints),
+                    coupon_code: appliedCoupon ? appliedCoupon.code : '',
+                    items: items,
+                },
+                { headers: { Authorization: `Bearer ${token}` } }
+            );
+
+            const { order_id, payment_url } = response.data;
+
+            // 1. Free order (100% covered by points/coupon)
+            if (!payment_url) {
                 setBookingLoading(false);
-                const result = await WebBrowser.openBrowserAsync(response.data.payment_url, { showInRecents: true });
                 closeCheckoutModal();
-                if (result.type === 'cancel' || result.type === 'dismiss') {
-                    if (user) refreshUser();
-                }
+                if (user) refreshUser();
+                Alert.alert("Order Confirmed!", "Your free tickets are ready in My Tickets.");
+                return;
+            }
+
+            // 2. Paid order — open Billplz Sandbox in browser
+            setBookingLoading(false);
+            const result = await WebBrowser.openBrowserAsync(payment_url, { showInRecents: true });
+            closeCheckoutModal();
+
+            // 3. Poll Render until Billplz webhook marks the order paid
+            if (result.type === 'cancel' || result.type === 'dismiss') {
+                await pollOrderStatus(order_id, token);
             }
         } catch (error: any) {
             setBookingLoading(false);

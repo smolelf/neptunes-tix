@@ -1,8 +1,9 @@
 import React, { useContext, useState, useEffect, useMemo } from 'react';
 import {
-  View, Text, FlatList, StyleSheet,
+  View, Text, FlatList, StyleSheet, Alert,
   TouchableOpacity, Linking, ActivityIndicator, Platform, Image, Dimensions
 } from 'react-native';
+import { AuthContext } from '../context/AuthContext';
 import QRCode from 'react-native-qrcode-svg';
 import { ThemeContext } from '../context/ThemeContext';
 import apiClient, { SERVER_BASE_URL } from '../api/client';
@@ -14,7 +15,9 @@ const { width } = Dimensions.get('window');
 export default function OrderDetailsScreen({ route }: any) {
   const { colors } = useContext(ThemeContext);
   const { orderId, order: initialOrder } = route.params || {};
+  const { refreshUser } = useContext(AuthContext);
 
+  const [verifyingPayment, setVerifyingPayment] = useState(false);
   const [order, setOrder] = useState<any>(initialOrder);
   const [loading, setLoading] = useState(!initialOrder);
   const [refreshing, setRefreshing] = useState(false);
@@ -42,6 +45,45 @@ export default function OrderDetailsScreen({ route }: any) {
   const onRefresh = async () => {
     setRefreshing(true);
     await fetchOrderDetails();
+  };
+
+  const handlePayNow = async () => {
+    if (!order?.payment_url || verifyingPayment) return;
+
+    const targetOrderId = orderId || order.id;
+
+    try {
+      await WebBrowser.openBrowserAsync(order.payment_url, { showInRecents: true });
+
+      // Poll /orders/:id/status after the browser closes
+      setVerifyingPayment(true);
+      for (let attempt = 0; attempt < 5; attempt++) {
+        try {
+          const res = await apiClient.get(`/orders/${targetOrderId}/status`);
+          if (res.data.status === 'paid') {
+            await fetchOrderDetails(); // Unlocks QR codes & loads payment_method/gateway_ref
+            if (refreshUser) refreshUser(); // Updates points balance
+            Alert.alert(
+              'Payment Successful!',
+              `Your tickets are unlocked. You earned ${res.data.points_earned} points.`
+            );
+            return;
+          }
+        } catch (err) {
+          console.error('Status check failed:', err);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+      }
+
+      // Fallback refresh in case webhook is still processing
+      await fetchOrderDetails();
+      Alert.alert(
+        'Payment Pending',
+        'If you completed payment, pull down to refresh in a moment.'
+      );
+    } finally {
+      setVerifyingPayment(false);
+    }
   };
 
   const openMap = (url: string) => {
@@ -143,13 +185,23 @@ export default function OrderDetailsScreen({ route }: any) {
 
               {/* Payment Banners */}
               {isPending && (
-                  <TouchableOpacity 
-                      style={styles.pendingBanner} 
-                      onPress={() => order.payment_url && WebBrowser.openBrowserAsync(order.payment_url)}
-                  >
+                <TouchableOpacity
+                  style={[styles.pendingBanner, verifyingPayment && { opacity: 0.7 }]}
+                  onPress={handlePayNow}
+                  disabled={verifyingPayment}
+                >
+                  {verifyingPayment ? (
+                    <>
+                      <ActivityIndicator size="small" color="#fff" />
+                      <Text style={styles.bannerText}>Verifying payment...</Text>
+                    </>
+                  ) : (
+                    <>
                       <Ionicons name="card-outline" size={20} color="#fff" />
                       <Text style={styles.bannerText}>Payment Pending. Tap to Pay Now.</Text>
-                  </TouchableOpacity>
+                    </>
+                  )}
+                </TouchableOpacity>
               )}
 
               {isCancelled && (

@@ -54,27 +54,39 @@ export default function MyTicketScreen() {
         
         rawTickets.forEach((t: any) => {
             const orderId = t.order_id || t.OrderID;
+            if (!orderId) return;
+
             const eventInfo = t.event || t.Event;
             const orderInfo = t.order || t.Order;
             
-            // Safely force statuses to lowercase
             const ticketStatus = (t.status || t.Status || '').toLowerCase();
             const orderStatus = (orderInfo?.status || orderInfo?.Status || '').toLowerCase();
+            const isSold = t.is_sold ?? t.IsSold;
+
+            // Treat as unpaid if order is pending/unpaid OR ticket is not marked sold
+            const isUnpaid = orderStatus === 'pending' || orderStatus === 'unpaid' || isSold === false;
 
             if (!groups[orderId]) {
                 groups[orderId] = {
                     order_id: orderId,
+                    order_status: orderStatus || (isUnpaid ? 'pending' : 'paid'),
                     event: eventInfo,
                     tickets: [],
                     total_quantity: 0,
                     all_used: true,
-                    is_unpaid: t.is_sold === false
+                    is_unpaid: isUnpaid,
                 };
             }
+
             groups[orderId].tickets.push(t);
             groups[orderId].total_quantity += 1;
+
+            // If any ticket in the order is still unpaid, keep the group unpaid
+            if (isUnpaid) {
+                groups[orderId].is_unpaid = true;
+            }
             
-            const isTicketUsed = !!t.checked_in_at || ticketStatus === 'used';
+            const isTicketUsed = !!(t.checked_in_at || t.CheckedInAt) || ticketStatus === 'used';
             if (!isTicketUsed) {
                 groups[orderId].all_used = false;
             }
@@ -138,7 +150,7 @@ export default function MyTicketScreen() {
                     
                     return (
                         <TouchableOpacity 
-                            style={[styles.ticketCard, { backgroundColor: colors.card, opacity: item.all_used ? 0.7 : 1 }]}
+                            style={[styles.ticketCard, { backgroundColor: colors.card, opacity: isUsed ? 0.7 : 1 }]}
                             onPress={() => navigation.navigate('OrderDetails', { orderId: item.order_id })}
                             activeOpacity={0.9}
                         >
