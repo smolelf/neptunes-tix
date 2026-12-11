@@ -6,6 +6,7 @@ import (
 	"math"
 	"neptunes-tix/internal/domain"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -331,7 +332,16 @@ func (s *BookingService) CreateMultiItemOrder(userID uint, eventID uint, items [
 		}
 
 		// 6. Generate Payment URL and attach to Order
-		mockURL = fmt.Sprintf("%s/mock-billplz/%d", os.Getenv("TEMP_URL"), capturedOrder.ID)
+		baseURL := os.Getenv("TEMP_URL")
+		if baseURL == "" {
+			baseURL = os.Getenv("RENDER_EXTERNAL_URL") // Automatically provided by Render
+		}
+		if baseURL == "" {
+			baseURL = "http://localhost:8080" // Local fallback
+		}
+		baseURL = strings.TrimRight(baseURL, "/")
+
+		mockURL = fmt.Sprintf("%s/mock-billplz/%d", baseURL, capturedOrder.ID)
 
 		return txRepo.UpdateOrderFields(capturedOrder.ID, map[string]interface{}{
 			"payment_url": mockURL,

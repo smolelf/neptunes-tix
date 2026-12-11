@@ -1,8 +1,7 @@
 import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
 
-// IMPORTANT: Replace this with your computer's LOCAL IP (e.g., 192.168.1.5)
-export const SERVER_BASE_URL = process.env.EXPO_PUBLIC_BASE_URL;
+export const SERVER_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'https://neptunes-tix.onrender.com';
 
 const apiClient = axios.create({
   baseURL: SERVER_BASE_URL,
