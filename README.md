@@ -30,7 +30,7 @@ Scan the QR code below with the **Expo Go** app (iOS / Android) to test the atte
 ## Tech Stack
 
 * **Backend:** Go (Golang), RESTful API, JWT Authentication
-* **Database:** PostgreSQL
+* **Database:** ~~MySQL~~ PostgreSQL
 * **Mobile App:** React Native, Expo
 * **Admin Dashboard:** Web Portal (HTML/CSS/JS / React)
 * **DevOps & Hosting:** Docker, Docker Compose, Render (API), Neon (PostgreSQL)
