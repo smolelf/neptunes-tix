@@ -307,7 +307,6 @@ func SetupRoutes(r *gin.Engine, rawRepo any, bookingSvc *service.BookingService)
 	adminAuth := r.Group("/")
 	adminAuth.Use(middleware.AuthRequired())
 	{
-		// 🚀 This is the magic! Look how clean this is compared to the old version.
 		adminAuth.GET("/admin/stats", middleware.RolesRequired("agent", "admin"), HandleAdminStats(adminRepo))
 		adminAuth.PATCH("/tickets/:id/checkin", middleware.RolesRequired("agent", "admin"), HandleTicketCheckin(bookingSvc))
 		adminAuth.GET("/agent/search-customer", middleware.RolesRequired("agent", "admin"), HandleSearchCustomer(adminRepo))
@@ -315,8 +314,14 @@ func SetupRoutes(r *gin.Engine, rawRepo any, bookingSvc *service.BookingService)
 		adminAuth.POST("/admin/tickets/bulk-checkin", middleware.RolesRequired("agent", "admin"), HandleBulkCheckin(adminRepo))
 		adminAuth.GET("/admin/orders", middleware.RolesRequired("agent", "admin"), HandleListOrders(adminRepo))
 		adminAuth.GET("/admin/orders/:id", middleware.RolesRequired("agent", "admin"), HandleGetAdminOrderDetails(adminRepo))
-		adminAuth.GET("/admin/coupons/:id", middleware.RolesRequired("agent", "admin"), HandleGetCoupon(adminRepo))
 		adminAuth.GET("/admin/users/:id/orders", middleware.RolesRequired("agent", "admin"), HandleGetUserOrdersAdmin(adminRepo))
+
+		// Read-only coupons for Agents + Admins
+		adminAuth.GET("/admin/coupons", middleware.RolesRequired("agent", "admin"), HandleListCoupons(adminRepo))
+		adminAuth.GET("/admin/coupons/:id", middleware.RolesRequired("agent", "admin"), HandleGetCoupon(adminRepo))
+
+		// Role updates (HandleUpdateUserRole enforces agent restrictions)
+		adminAuth.PUT("/admin/users/:id/role", middleware.RolesRequired("agent", "admin"), HandleUpdateUserRole(adminRepo))
 
 		// Admin Only Routes
 		adminOnly := adminAuth.Group("/")
@@ -343,10 +348,8 @@ func SetupRoutes(r *gin.Engine, rawRepo any, bookingSvc *service.BookingService)
 			adminOnly.POST("/admin/events/:id/banner", HandleUploadEventBanner(adminRepo))
 			adminOnly.POST("/admin/events/:id/gallery", HandleUploadEventGallery(adminRepo))
 
-			adminOnly.PUT("/admin/users/:id/role", HandleUpdateUserRole(adminRepo))
-
+			// Coupon write actions stay Admin-only
 			adminOnly.POST("/admin/coupons", HandleCreateCoupon(adminRepo))
-			adminOnly.GET("/admin/coupons", HandleListCoupons(adminRepo))
 			adminOnly.PUT("/admin/coupons/:id", HandleUpdateCoupon(adminRepo))
 			adminOnly.DELETE("/admin/coupons/:id", HandleDeleteCoupon(adminRepo))
 		}

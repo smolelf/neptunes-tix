@@ -14,6 +14,7 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
+import Cookies from 'js-cookie';
 
 // Define what a Coupon looks like (matches your Go struct)
 interface Coupon {
@@ -42,6 +43,24 @@ export default function CouponsPage() {
     usage_limit: '100',
     expiry_days: '30'
   });
+
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  useEffect(() => {
+    try {
+      const token = Cookies.get('adminToken');
+      if (token) {
+        const b64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+        const payload = JSON.parse(atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4)));
+        setIsAdmin((payload.user_role || '').toLowerCase() === 'admin');
+      }
+    } catch (error) {
+      console.error('Failed to decode token:', error);
+    }
+
+    fetchCoupons();
+  }, []);
+
 
   // 1. Fetch Coupons on Load
   const fetchCoupons = async () => {
@@ -109,67 +128,69 @@ export default function CouponsPage() {
         </div>
         
         {/* CREATE MODAL */}
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-          <DialogTrigger asChild>
-            <Button className="bg-blue-600 hover:bg-blue-700">
-              <Plus className="mr-2 h-4 w-4" /> Create Coupon
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Create New Promo Code</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-4 py-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                    <label className="text-sm font-medium">Code</label>
-                    <Input 
-                        placeholder="SUMMER2026" 
-                        value={formData.code}
-                        onChange={(e) => setFormData({...formData, code: e.target.value.toUpperCase()})}
-                    />
-                </div>
-                <div className="space-y-2">
-                    <label className="text-sm font-medium">Type</label>
-                    <Select 
-                        value={formData.discount_type} 
-                        onValueChange={(val) => setFormData({...formData, discount_type: val})}
-                    >
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="percentage">Percentage (%)</SelectItem>
-                            <SelectItem value="fixed">Fixed Amount (RM)</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </div>
-              </div>
-              
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                    <label className="text-sm font-medium">Discount Value</label>
-                    <Input 
-                        type="number" 
-                        placeholder="10" 
-                        value={formData.discount}
-                        onChange={(e) => setFormData({...formData, discount: e.target.value})}
-                    />
-                </div>
-                <div className="space-y-2">
-                    <label className="text-sm font-medium">Usage Limit</label>
-                    <Input 
-                        type="number" 
-                        value={formData.usage_limit}
-                        onChange={(e) => setFormData({...formData, usage_limit: e.target.value})}
-                    />
-                </div>
-              </div>
-
-              <Button className="w-full bg-blue-600" onClick={handleCreate} disabled={submitting}>
-                {submitting ? <Loader2 className="animate-spin" /> : 'Save Coupon'}
+        {isAdmin && (
+          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <DialogTrigger asChild>
+              <Button className="bg-blue-600 hover:bg-blue-700">
+                <Plus className="mr-2 h-4 w-4" /> Create Coupon
               </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Create New Promo Code</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4 py-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                      <label className="text-sm font-medium">Code</label>
+                      <Input 
+                          placeholder="SUMMER2026" 
+                          value={formData.code}
+                          onChange={(e) => setFormData({...formData, code: e.target.value.toUpperCase()})}
+                      />
+                  </div>
+                  <div className="space-y-2">
+                      <label className="text-sm font-medium">Type</label>
+                      <Select 
+                          value={formData.discount_type} 
+                          onValueChange={(val) => setFormData({...formData, discount_type: val})}
+                      >
+                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                              <SelectItem value="percentage">Percentage (%)</SelectItem>
+                              <SelectItem value="fixed">Fixed Amount (RM)</SelectItem>
+                          </SelectContent>
+                      </Select>
+                  </div>
+                </div>
+                
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                      <label className="text-sm font-medium">Discount Value</label>
+                      <Input 
+                          type="number" 
+                          placeholder="10" 
+                          value={formData.discount}
+                          onChange={(e) => setFormData({...formData, discount: e.target.value})}
+                      />
+                  </div>
+                  <div className="space-y-2">
+                      <label className="text-sm font-medium">Usage Limit</label>
+                      <Input 
+                          type="number" 
+                          value={formData.usage_limit}
+                          onChange={(e) => setFormData({...formData, usage_limit: e.target.value})}
+                      />
+                  </div>
+                </div>
+
+                <Button className="w-full bg-blue-600" onClick={handleCreate} disabled={submitting}>
+                  {submitting ? <Loader2 className="animate-spin" /> : 'Save Coupon'}
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+        )}
       </div>
 
       {/* DATA TABLE */}
@@ -181,7 +202,7 @@ export default function CouponsPage() {
                     <th className="px-6 py-4 font-medium">Discount</th>
                     <th className="px-6 py-4 font-medium">Usage</th>
                     <th className="px-6 py-4 font-medium">Status</th>
-                    <th className="px-6 py-4 font-medium text-right">Actions</th>
+                    {isAdmin && <th className="px-6 py-4 font-medium text-right">Actions</th>}
                 </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -222,6 +243,7 @@ export default function CouponsPage() {
                                 return <Badge className="bg-green-100 text-green-700 hover:bg-green-100 border-none">Active</Badge>;
                             })()}
                         </td>
+                        {isAdmin && (
                         <td className="px-6 py-4 text-right flex justify-end gap-2">
                             <Link href={`/dashboard/coupons/${coupon.id}/edit`}>
                                 <Button variant="ghost" size="icon" className="text-blue-500 hover:text-blue-700 hover:bg-blue-50">
@@ -232,12 +254,15 @@ export default function CouponsPage() {
                                 <Trash2 className="w-4 h-4" />
                             </Button>
                         </td>
+                        )}
                     </tr>
                 ))}
                 {coupons.length === 0 && (
-                    <tr>
-                        <td colSpan={5} className="p-8 text-center text-gray-500">No coupons found. Create one above!</td>
-                    </tr>
+                  <tr>
+                    <td colSpan={isAdmin ? 5 : 4} className="p-8 text-center text-gray-500">
+                      {isAdmin ? 'No coupons found. Create one above!' : 'No coupons found.'}
+                    </td>
+                  </tr>
                 )}
             </tbody>
         </table>
