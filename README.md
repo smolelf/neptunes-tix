@@ -16,6 +16,9 @@ Scan the QR code below with the **Expo Go** app (iOS / Android) to test the atte
 | :---: | :---: |
 | QR On Progress | Video On progress |
 
+* *Demo Existing Customer Account: `peter@test.com` / `petertest123`*
+* *Feel free to create your own Customer Account and the the Mock Purchase API*
+
 ---
 
 ## Key Features
